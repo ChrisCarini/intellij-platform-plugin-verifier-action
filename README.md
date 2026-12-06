@@ -73,6 +73,10 @@ release and rate-limit information. Set `GITHUB_TOKEN` to get the
 [authenticated rate limit](https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting).
 The token is used only for these API requests, not for verifier or IDE downloads.
 
+In order to
+prevent [GitHub Rate limiting](https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting),
+setting the `GITHUB_TOKEN` environment variable is **highly** encouraged.
+
 _**Without**_ the `GITHUB_TOKEN` set, the requests are considered 'unauthenticated requests' by the GitHub API, and are
 subject to 60 requests per hour for the originating IP
 address. [GitHub-hosted runners are hosted in Azure, and have the same IP address ranges as Azure datacenters.](https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners#ip-addresses)

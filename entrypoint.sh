@@ -260,6 +260,7 @@ if [[ "$INPUT_VERIFIER_VERSION" == "LATEST" ]]; then
     gh_debug "LATEST verifier version found, resolving version..."
     GH_LATEST_RELEASE_FILE="$HOME/intellij-plugin-verifier_latest_gh_release.json"
     function downloadVerifierLatestReleaseJson() {
+      gh_debug "IS GITHUB_TOKEN SET? -> $( [[ -z "${GITHUB_TOKEN-}" ]] && echo "NO" || echo "YES" )"
       local github_headers=()
       local rate_limit_file="$HOME/rate_limit.json"
       if [[ -n "${GITHUB_TOKEN:-}" ]]; then
