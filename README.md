@@ -68,9 +68,10 @@ A minimal example of a workflow step is below:
 
 ### GitHub Token Authentication
 
-In order to
-prevent [GitHub Rate limiting](https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting),
-setting the `GITHUB_TOKEN` environment variable is **highly** encouraged.
+When resolving `verifier-version: LATEST` (the default), the action uses `curl` to query the GitHub API for the latest
+release and rate-limit information. Set `GITHUB_TOKEN` to get the
+[authenticated rate limit](https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting).
+The token is used only for these API requests, not for verifier or IDE downloads.
 
 _**Without**_ the `GITHUB_TOKEN` set, the requests are considered 'unauthenticated requests' by the GitHub API, and are
 subject to 60 requests per hour for the originating IP
