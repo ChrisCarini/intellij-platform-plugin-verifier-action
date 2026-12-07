@@ -13,8 +13,6 @@ A minimal example of a workflow step is below:
 ```yaml
   - name: Verify Plugin on IntelliJ Platforms
     uses: ChrisCarini/intellij-platform-plugin-verifier-action@latest
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     with:
       ide-versions: |
         ideaIC:2019.3
@@ -49,8 +47,6 @@ A minimal example of a workflow step is below:
           - name: Verify Plugin on IntelliJ Platforms
             id: verify
             uses: ChrisCarini/intellij-platform-plugin-verifier-action@latest
-            env:
-              GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
             with:
               ide-versions: |
                 ideaIC:2019.3
@@ -69,23 +65,26 @@ A minimal example of a workflow step is below:
 ### GitHub Token Authentication
 
 When resolving `verifier-version: LATEST` (the default), the action uses `curl` to query the GitHub API for the latest
-release and rate-limit information. Set `GITHUB_TOKEN` to get the
+release and rate-limit information. The optional `github-token` input defaults to `${{ github.token }}`, the workflow
+run's automatically generated `GITHUB_TOKEN`. No explicit token configuration is needed to get the
 [authenticated rate limit](https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting).
 The token is used only for these API requests, not for verifier or IDE downloads.
 
-In order to
-prevent [GitHub Rate limiting](https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting),
-setting the `GITHUB_TOKEN` environment variable is **highly** encouraged.
+To provide a different token, set `with.github-token` to a secret such as `${{ secrets.CUSTOM_GITHUB_TOKEN }}`.
 
-_**Without**_ the `GITHUB_TOKEN` set, the requests are considered 'unauthenticated requests' by the GitHub API, and are
+Existing workflows that set `env.GITHUB_TOKEN` continue to work. That environment variable takes precedence over
+`github-token`; remove it when switching to the input.
+
+If authentication is explicitly disabled with `github-token: ''` (and no `env.GITHUB_TOKEN` override), the requests
+are considered 'unauthenticated requests' by the GitHub API, and are
 subject to 60 requests per hour for the originating IP
 address. [GitHub-hosted runners are hosted in Azure, and have the same IP address ranges as Azure datacenters.](https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners#ip-addresses)
 As a side effect of this, if the particular IP address of the GitHub-runner executing your GitHub Workflow has made 60
 requests per hour, the API call to resolve the latest version of the `intellij-plugin-verifier` will fail, and this
 action will not complete successfully.
 
-_**With**_ the `GITHUB_TOKEN`
-set, [each repository using this GitHub action will be allowed 1,000 requests per hour](https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting)
+With the default workflow run token,
+[each repository using this GitHub action will be allowed 1,000 requests per hour](https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting)
 (which is needed to resolve the latest version of the `intellij-plugin-verifier`). This should be ample for most
 repositories.
 
@@ -101,14 +100,13 @@ This GitHub Action exposes the following input options; `ide-versions` and `fail
 | `failure-levels`  | The different failure levels to set for the verifier. | *Required* | `COMPATIBILITY_PROBLEMS INVALID_PLUGIN`|
 | `mute-plugin-problems`  | Comma-separated list of plugin problem identifiers to ignore. | *Optional* | |
 | `external-prefixes`  | Colon-separated list of external class prefixes to ignore for "No such class" errors. | *Optional* | |
+| `github-token`  | The token used for GitHub API release lookups. Defaults to the workflow run token; set this input to use a different token. | *Optional* | `${{ github.token }}` |
 
 An example using all the available options is below:
 ```yaml
   - name: Verify Plugin on IntelliJ Platforms
     id: verify
     uses: ChrisCarini/intellij-platform-plugin-verifier-action@latest
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     with:
       verifier-version: '1.255'
       plugin-location: 'build/distributions/sample-intellij-plugin-*.zip'
@@ -118,6 +116,7 @@ An example using all the available options is below:
         COMPATIBILITY_PROBLEMS
         INVALID_PLUGIN
         NOT_DYNAMIC
+      github-token: ${{ github.token }}
 ``` 
 
 ### `verifier-version`
@@ -200,8 +199,6 @@ file path to a file containing the IDE and versions. Below are the respective ex
 - name: Verify plugin on IntelliJ Platforms
   id: verify
   uses: ChrisCarini/intellij-platform-plugin-verifier-action@latest
-  env:
-    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   with:
     ide-versions: .github/workflows/ide_versions_file.txt
 ```
@@ -270,8 +267,6 @@ In the below example, we use set the `id` to `verify` - this example will print 
       - name: Verify Plugin on IntelliJ Platforms
         id: verify
         uses: ChrisCarini/intellij-platform-plugin-verifier-action@latest
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           ide-versions: |
             ideaIC:2019.3

@@ -37,6 +37,10 @@ inputs:
   external-prefixes:
     description: 'Colon-separated list of external class prefixes to ignore for "No such class" errors (verifier -external-prefixes).'
     required: false
+  github-token:
+    description: Token for GitHub release lookups
+    required: false
+    default: ${{ github.token }}
 outputs:
   verification-output-log-filename:
     description: The filename of the log file generated from the verification output. The output file contains both `stdout` and `stderr` streams.
@@ -50,3 +54,5 @@ runs:
     - ${{ inputs.failure-levels }}
     - ${{ inputs.mute-plugin-problems }}
     - ${{ inputs.external-prefixes }}
+  env:
+    GITHUB_TOKEN: ${{ inputs.github-token }}
