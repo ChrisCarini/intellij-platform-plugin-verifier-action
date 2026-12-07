@@ -151,7 +151,7 @@ function curl_with_retry() {
   URL=$2
   ACCEPTED_CONTENT_TYPES=$3
   ERROR_CODE=$4
-  ADDITIONAL_ARGS="${*:5}" # Capture all arguments starting from the second one as an array
+  shift 4
 
   local retries=3
   local delay=3
@@ -162,8 +162,8 @@ function curl_with_retry() {
     (( attempt=attempt+1 ))
     echo "[$attempt of $retries] Downloading [${URL}] to [${OUTPUT_FILE}]..."
 
-    CURL_RESP=$(curl --silent --show-error -L --output "${OUTPUT_FILE}" -w '%{json}' $ADDITIONAL_ARGS "${URL}")
-    curl_success=$?
+    curl_success=0
+    CURL_RESP=$(curl --silent --show-error -L --output "${OUTPUT_FILE}" -w '%{json}' "$@" "${URL}") || curl_success=$?
     http_code=$(echo "${CURL_RESP}" | jq -r '.response_code // empty')
     content_type=$(echo "${CURL_RESP}" | jq -r '.content_type // empty')
     size_download=$(echo "${CURL_RESP}" | jq -r '.size_download // empty')
@@ -187,7 +187,8 @@ function curl_with_retry() {
 
   if [ "$success" = false ]; then
     echo "All $retries attempts failed!"
-    read -r -d '' message <<EOF
+    # Only IDE downloads have a post-loop log; always show the error immediately.
+    tee -a "${post_loop_messages:-/dev/null}" <<EOF
 ::error::=======================================================================================
 ::error::It appears the download of $URL did not contain the following:
 ::error::    - curl return code: 0
@@ -206,9 +207,7 @@ function curl_with_retry() {
 ::error::As a precaution, we are failing this execution.
 ::error::=======================================================================================
 EOF
-    # Print the message once in this log group, and then save for after so it's more visible to the user.
-    echo "$message" ; echo "$message" >> $post_loop_messages
-    exit $ERROR_CODE
+    exit "$ERROR_CODE"
   fi
 }
 
@@ -262,14 +261,16 @@ if [[ "$INPUT_VERIFIER_VERSION" == "LATEST" ]]; then
     GH_LATEST_RELEASE_FILE="$HOME/intellij-plugin-verifier_latest_gh_release.json"
     function downloadVerifierLatestReleaseJson() {
       gh_debug "IS GITHUB_TOKEN SET? -> $( [[ -z "${GITHUB_TOKEN-}" ]] && echo "NO" || echo "YES" )"
-      if [[ -z "${GITHUB_TOKEN+x}" ]] ; then
-          curl_with_retry "$GH_LATEST_RELEASE_FILE" https://api.github.com/repos/JetBrains/intellij-plugin-verifier/releases/latest "application/json" 69
-          curl_with_retry rate_limit.json https://api.github.com/rate_limit "application/json" 70 && cat rate_limit.json | gh_debug
-      else
-          gh api repos/JetBrains/intellij-plugin-verifier/releases/latest > "$GH_LATEST_RELEASE_FILE"
-          gh api rate_limit | gh_debug
+      local github_headers=()
+      local rate_limit_file="$HOME/rate_limit.json"
+      if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+          github_headers=(--header "Authorization: Bearer $GITHUB_TOKEN")
+          gh_debug "Using GITHUB_TOKEN for GitHub API requests."
       fi
-      cat "$GH_LATEST_RELEASE_FILE" | gh_debug
+      curl_with_retry "$GH_LATEST_RELEASE_FILE" https://api.github.com/repos/JetBrains/intellij-plugin-verifier/releases/latest "application/json" 69 "${github_headers[@]}"
+      curl_with_retry "$rate_limit_file" https://api.github.com/rate_limit "application/json" 70 "${github_headers[@]}"
+      gh_debug < "$rate_limit_file"
+      gh_debug < "$GH_LATEST_RELEASE_FILE"
     }
     downloadVerifierLatestReleaseJson
     if [ ! -s "$GH_LATEST_RELEASE_FILE" ]; then
