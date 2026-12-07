@@ -1,0 +1,64 @@
+name: Test the action
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test entrypoint behavior
+        run: python3 tests/test_action.py -v
+
+      - name: Stage a ZIP for the default plugin glob
+        run: |
+          mkdir -p build/distributions
+          zip -q build/distributions/sample.zip action.yml
+
+      - name: Run with the default verifier, plugin location, and workflow token
+        id: verify
+        uses: ./
+        env:
+          BASH_ENV: /github/workspace/tests/fixtures/downloads.bash
+          TEST_EXPECTED_TOKEN: ${{ github.token }}
+        with:
+          ide-versions: ideaIC:2019.3
+          mute-plugin-problems: TemplateWordInPluginId
+          external-prefixes: org.jetbrains.jps:com.example
+
+      - name: Check the release lookup and published verifier log
+        env:
+          VERIFIER_LOG: ${{ steps.verify.outputs.verification-output-log-filename }}
+        run: |
+          grep -Fx 'https://api.github.com/repos/JetBrains/intellij-plugin-verifier/releases/latest' fixture-requests.log
+          grep -Fx 'https://api.github.com/rate_limit' fixture-requests.log
+          diff -u - "$VERIFIER_LOG" <<'EXPECTED'
+          check-plugin
+          /github/workspace/build/distributions/sample.zip
+          /github/home/ides/ideaIC-2019.3
+          -mute
+          TemplateWordInPluginId
+          -external-prefixes
+          org.jetbrains.jps:com.example
+          Verification complete
+          Diagnostic from verifier stderr
+          EXPECTED
+
+      - name: Run with an explicit token instead of the workflow token
+        uses: ./
+        env:
+          BASH_ENV: /github/workspace/tests/fixtures/downloads.bash
+          TEST_EXPECTED_TOKEN: fixture-token
+        with:
+          github-token: fixture-token
+          ide-versions: pycharmPC:LATEST-EAP-SNAPSHOT

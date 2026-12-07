@@ -36,10 +36,15 @@ gh_debug() {
   fi
 }
 
+# Keep each invocation's list of extracted IDEs and deferred messages separate.
+tmp_ide_directories=$(mktemp)
+post_loop_messages=$(mktemp)
+
 # Note: We can *NOT* pass `$LINENO` into the trap, as the `EXIT` trap always shows the line being '1'. Yes, even
 #       if it shows something else on your development machine. :(
 trap 'exit_trap $?' EXIT
 exit_trap() {
+  rm -f "$tmp_ide_directories" "$post_loop_messages"
   gh_debug "Script exited with status code [$1]."
   case $1 in
     0)  gh_debug "Everything went as desired. Goodbye." ;;
@@ -187,7 +192,7 @@ function curl_with_retry() {
 
   if [ "$success" = false ]; then
     echo "All $retries attempts failed!"
-    # Only IDE downloads have a post-loop log; always show the error immediately.
+    # Show the error immediately; execution may stop before the post-loop log is printed.
     tee -a "${post_loop_messages:-/dev/null}" <<EOF
 ::error::=======================================================================================
 ::error::It appears the download of $URL did not contain the following:
@@ -407,18 +412,6 @@ curl_with_retry "$VERIFIER_JAR_LOCATION" "$VERIFIER_DOWNLOAD_URL" "application/o
 
 echo "::endgroup::" # END "Initializing..." block
 
-# temp file for storing IDE Directories we download and unzip
-tmp_ide_directories="/tmp/ide_directories.txt"
-
-# temp file for storing messages to display after the below loop.
-# we use this, as each iteration of the loop has it's respective
-# log messages hidden via a log group, which hides the output
-# from the user; by printing any messages after the loop, it is
-# more obvious to the user.
-post_loop_messages="/tmp/post_loop_messages.txt"
-
-touch "$post_loop_messages"
-
 debug_ide_base_extract_location_size
 
 echo "Preparing all IDE versions specified..."
@@ -472,7 +465,7 @@ echo "$INPUT_IDE_VERSIONS" | while read -r IDE_VERSION; do
 ::error::=======================================================================================
 EOF
     # Print the message once in this log group, and then save for after so it's more visible to the user.
-    echo "$message" ; echo "$message" >> $post_loop_messages
+    echo "$message" ; echo "$message" >> "$post_loop_messages"
     exit 66 # An error has occurred - invalid zip file.
   fi
   # Restore 'exit on error', as the test is over.
@@ -490,13 +483,13 @@ EOF
 
   # Append the extracted location to the variable of IDEs to validate against.
   gh_debug "Adding $IDE_EXTRACT_LOCATION to '$tmp_ide_directories'..."
-  printf "%s " "$IDE_EXTRACT_LOCATION" >> $tmp_ide_directories
+  printf "%s " "$IDE_EXTRACT_LOCATION" >> "$tmp_ide_directories"
   echo "::endgroup::" # END "Processing IDE:Version = \"$IDE_VERSION\"" block.
 done
 
 # Print any messages from the loop - we do this outside of the loop so that
 # any warning / error messages are not masked by the log group.
-cat $post_loop_messages
+cat "$post_loop_messages"
 
 MUTE_ARGS=""
 
@@ -640,7 +633,7 @@ elif isFailureLevelSet "$VERIFICATION_OUTPUT_LOG" "NOT_DYNAMIC" "Plugin cannot b
 elif isFailureLevelSet "$VERIFICATION_OUTPUT_LOG" "NOT_DYNAMIC" "Plugin probably cannot be enabled or disabled without IDE restart"; then
   error_wall
 
-elif [ ${VERIFICATION_SUCCESSFUL} == 1 ]; then
+elif (( VERIFICATION_SUCCESSFUL != 0 )); then
   # We end the block here, as only `isFailureLevelSet` sets the endgroup for us.
   echo "::endgroup::" # END "Running validations against output..." block.
 
@@ -651,12 +644,9 @@ elif [ ${VERIFICATION_SUCCESSFUL} == 1 ]; then
   echo "::error::===                                                 ==="
   echo "::error::===   NOTICE!  NOTICE!  NOTICE!  NOTICE!  NOTICE!   ==="
   echo "::error::===                                                 ==="
-  echo "::error::===   The verifier exited with a status code of 0   ==="
-  echo "::error::===   and was unable to identify a known failure    ==="
-  echo "::error::===   from the verifier. Consider opening an        ==="
-  echo "::error::===   issue with the maintainers of this GitHub     ==="
-  echo "::error::===   Action to notify them. A link is provided     ==="
-  echo "::error::===   below:                                        ==="
+  printf '::error::===   The verifier exited with a status code of %-4s===\n' "$VERIFICATION_SUCCESSFUL"
+  echo "::error::===   but no configured failure matched its output. ==="
+  echo "::error::===   Please report this to the action maintainers: ==="
   echo "::error::===-------------------------------------------------==="
   echo "::error::=== Bug URL: https://github.com/ChrisCarini/intellij-platform-plugin-verifier-action/issues/new?labels=enhancement%2C+unknown-failure&template=unknown-failure-during-verification-check.md&title=Unknown+Failure+Identified%21"
   echo "::error::===-------------------------------------------------==="

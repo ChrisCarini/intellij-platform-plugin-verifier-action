@@ -4,6 +4,17 @@ For general contributions, please open an issue on GitHub using one of the below
 - [Bug Report](https://github.com/ChrisCarini/intellij-platform-plugin-verifier-action/issues/new?assignees=&labels=&template=bug_report.md&title=)
 - [Feature Request](https://github.com/ChrisCarini/intellij-platform-plugin-verifier-action/issues/new?assignees=&labels=&template=feature_request.md&title=)
 
+## Testing the action
+
+Run `python3 tests/test_action.py -v` from the repository root on Linux with Bash, a JDK (`java`, `javac`, `jar`),
+`jq`, `zip`, and `unzip`. The tests run `entrypoint.sh` in temporary workspaces. Local fixtures stand in for
+GitHub and JetBrains downloads: the entrypoint unpacks tiny IDE archives and invokes a verifier JAR that reports
+its arguments and simulates verifier results. No token or network access is needed.
+
+On pull requests and pushes to `main`, CI also runs the checked-out Docker action via `uses: ./` with both the
+default workflow token and an explicit `github-token` input. The fixtures check that only GitHub API requests
+receive the bearer token, without logging its value. A subsequent step reads the published verifier log to
+check which plugin, IDE, and optional flags reached the verifier.
 
 ## New Version Release Procedure
 
