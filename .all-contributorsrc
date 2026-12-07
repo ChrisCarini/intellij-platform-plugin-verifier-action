@@ -188,6 +188,16 @@
         "bug",
         "userTesting"
       ]
+    },
+    {
+      "login": "SoulPancake",
+      "name": "Anurag Bandyopadhyay",
+      "avatar_url": "https://avatars.githubusercontent.com/u/70265851?v=4",
+      "profile": "https://github.com/SoulPancake",
+      "contributions": [
+        "bug",
+        "code"
+      ]
     }
   ]
 }
